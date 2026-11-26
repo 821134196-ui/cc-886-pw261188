@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>多段对象服务 · 本地磁盘后端</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header>
+    <h1>多段对象服务</h1>
+    <p class="sub">本地磁盘后端 · 分段重传 · 提交固定摘要 · 幂等重放 · 超时清理保护</p>
+  </header>
+
+  <main>
+    <!-- 1. 初始化与分段上传 -->
+    <section class="card">
+      <h2>① 选择样例文件并分段上传</h2>
+      <div class="row">
+        <label>对象 Key
+          <input id="objKey" type="text" value="demo/sample.bin" />
+        </label>
+        <label>分段大小
+          <select id="partSize">
+            <option value="1048576">1 MiB</option>
+            <option value="524288" selected>512 KiB</option>
+            <option value="262144">256 KiB</option>
+            <option value="65536">64 KiB</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <input id="fileInput" type="file" />
+        <button id="initBtn" disabled>1. 初始化上传</button>
+        <button id="uploadBtn" disabled>2. 上传全部分段</button>
+        <button id="retransmitBtn" disabled>3. 模拟重传第 1 段（内容损坏 → 应被拒绝）</button>
+        <button id="retransmitOkBtn" disabled>4. 正常重传第 1 段（覆盖成功）</button>
+      </div>
+      <div id="partTableWrap" hidden>
+        <table>
+          <thead><tr><th>段号</th><th>大小</th><th>sha256（前 16 位）</th><th>状态</th></tr></thead>
+          <tbody id="partRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. 提交 -->
+    <section class="card">
+      <h2>② 最终提交（固定每段摘要）</h2>
+      <div class="row">
+        <button id="commitBtn" disabled>提交（Commit）</button>
+        <button id="replayBtn" disabled>模拟提交响应丢失 → 重复提交（应识别 replay=true）</button>
+        <button id="badReplayBtn" disabled>用篡改的摘要提交（应 422 拒绝）</button>
+      </div>
+      <div id="commitResult" class="result" hidden></div>
+    </section>
+
+    <!-- 3. 下载核对 -->
+    <section class="card">
+      <h2>③ 下载并核对摘要</h2>
+      <div class="row">
+        <button id="downloadBtn" disabled>下载对象并浏览器端复核 sha256</button>
+      </div>
+      <div id="downloadResult" class="result" hidden></div>
+    </section>
+
+    <!-- 4. 清理演示 -->
+    <section class="card">
+      <h2>④ 后台超时清理（不会误删提交引用的分段）</h2>
+      <div class="row">
+        <button id="createAbandonedBtn">创建一个“废弃上传”（只传 1 段，等待 TTL）</button>
+        <button id="holdCommitBtn">提交中持锁演示（COMMITTING 期间触发清理，应被保护）</button>
+        <button id="sweepBtn">立即执行一次清理</button>
+        <button id="refreshBtn">刷新列表</button>
+      </div>
+      <div class="grid2">
+        <div>
+          <h3>进行中的上传</h3>
+          <table><thead><tr><th>ID（前 8 位）</th><th>Key</th><th>状态</th><th>段数</th><th>过期时间</th></tr></thead>
+          <tbody id="uploadRows"></tbody></table>
+        </div>
+        <div>
+          <h3>已提交对象</h3>
+          <table><thead><tr><th>Key</th><th>大小</th><th>段数</th><th>sha256（前 16 位）</th></tr></thead>
+          <tbody id="objectRows"></tbody></table>
+        </div>
+      </div>
+      <h3>清理审计事件（sweep-events.jsonl）</h3>
+      <pre id="sweepLog" class="log">（暂无）</pre>
+    </section>
+
+    <section class="card">
+      <h2>操作日志</h2>
+      <pre id="opLog" class="log"></pre>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
